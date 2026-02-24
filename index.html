@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenClaw Restore Guide — Emergency Recovery</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#050508;--bg2:#0a0a10;--bg3:#0f0f18;
+  --purple:#8b5cf6;--pink:#ec4899;--cyan:#06b6d4;--green:#10b981;--orange:#f59e0b;--red:#ef4444;
+  --text:rgba(255,255,255,0.92);--text2:rgba(255,255,255,0.65);--text3:rgba(255,255,255,0.4);
+  --border:rgba(255,255,255,0.06);--glass:rgba(255,255,255,0.03);
+}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;line-height:1.7;overflow-x:hidden;min-height:100vh}
+
+/* Grid + Noise background */
+body::before{content:'';position:fixed;inset:0;background-image:
+  linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px);
+  background-size:60px 60px;pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;inset:0;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:0}
+
+/* Gradient orbs */
+.orb{position:fixed;border-radius:50%;filter:blur(150px);opacity:0.15;animation:pulse 8s ease-in-out infinite alternate;z-index:0}
+.orb-1{width:500px;height:500px;background:var(--purple);top:-100px;right:-100px}
+.orb-2{width:400px;height:400px;background:var(--cyan);bottom:-50px;left:-50px;animation-delay:4s}
+.orb-3{width:300px;height:300px;background:var(--pink);top:50%;left:50%;transform:translate(-50%,-50%);animation-delay:2s}
+@keyframes pulse{0%{opacity:0.1;transform:scale(1)}100%{opacity:0.2;transform:scale(1.15)}}
+
+.container{max-width:1100px;margin:0 auto;padding:40px 24px;position:relative;z-index:1}
+
+/* Hero */
+.hero{text-align:center;padding:60px 0 40px}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;padding:8px 20px;border-radius:100px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.3);font-size:13px;font-weight:600;color:var(--purple);letter-spacing:1px;text-transform:uppercase;margin-bottom:24px}
+.hero-badge .dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.hero h1{font-size:clamp(2.2rem,5vw,3.5rem);font-weight:900;background:linear-gradient(135deg,#fff 0%,var(--purple) 50%,var(--pink) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:16px;line-height:1.2}
+.hero p{font-size:18px;color:var(--text2);max-width:600px;margin:0 auto}
+
+/* Info bar */
+.info-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:40px 0}
+.info-chip{background:var(--glass);backdrop-filter:blur(40px);border:1px solid var(--border);border-radius:16px;padding:20px;text-align:center;transition:all 0.3s}
+.info-chip:hover{transform:translateY(-4px);border-color:rgba(139,92,246,0.3);box-shadow:0 8px 32px rgba(139,92,246,0.1)}
+.info-chip .label{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text3);font-weight:600;margin-bottom:6px}
+.info-chip .value{font-size:18px;font-weight:700;color:#fff}
+.info-chip .value.green{color:var(--green)}
+.info-chip .value.purple{color:var(--purple)}
+.info-chip .value.cyan{color:var(--cyan)}
+.info-chip .value.orange{color:var(--orange)}
+
+/* Section */
+.section{margin:48px 0}
+.section-header{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+.section-icon{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.section-icon.purple{background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.3)}
+.section-icon.cyan{background:rgba(6,182,212,0.15);border:1px solid rgba(6,182,212,0.3)}
+.section-icon.green{background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3)}
+.section-icon.pink{background:rgba(236,72,153,0.15);border:1px solid rgba(236,72,153,0.3)}
+.section-icon.orange{background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3)}
+.section-icon.red{background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3)}
+.section-title{font-size:22px;font-weight:800}
+
+/* Glass card */
+.card{background:var(--glass);backdrop-filter:blur(40px);border:1px solid var(--border);border-radius:24px;padding:28px;margin-bottom:16px;transition:all 0.3s}
+.card:hover{border-color:rgba(255,255,255,0.1)}
+
+/* File tree */
+.file-tree{font-family:'JetBrains Mono',monospace;font-size:14px;line-height:2}
+.file-tree .folder{color:var(--orange);font-weight:600}
+.file-tree .file{color:var(--cyan)}
+.file-tree .size{color:var(--text3);font-size:12px;margin-left:8px}
+.file-tree .desc{color:var(--text2);font-size:12px;font-family:'Inter',sans-serif;margin-left:8px}
+.tree-indent{padding-left:24px;border-left:2px solid rgba(255,255,255,0.06);margin-left:8px}
+
+/* Code block */
+.code-block{background:#0d0d14;border:1px solid var(--border);border-radius:16px;padding:20px 24px;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.9;overflow-x:auto;position:relative;margin:12px 0}
+.code-block .comment{color:rgba(255,255,255,0.3)}
+.code-block .cmd{color:var(--cyan)}
+.code-block .path{color:var(--orange)}
+.code-block .flag{color:var(--purple)}
+.code-label{position:absolute;top:12px;right:16px;font-size:11px;color:var(--text3);font-family:'Inter',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:1px;background:rgba(255,255,255,0.05);padding:4px 10px;border-radius:6px}
+.copy-btn{position:absolute;top:12px;right:120px;background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.3);color:var(--purple);padding:4px 12px;border-radius:6px;font-size:11px;cursor:pointer;font-family:'Inter',sans-serif;font-weight:600;transition:all 0.2s}
+.copy-btn:hover{background:rgba(139,92,246,0.4)}
+
+/* Table */
+.detail-table{width:100%;border-collapse:collapse}
+.detail-table tr{border-bottom:1px solid var(--border)}
+.detail-table td{padding:14px 16px;font-size:14px}
+.detail-table td:first-child{color:var(--text3);font-weight:600;width:180px;font-size:13px;text-transform:uppercase;letter-spacing:0.5px}
+.detail-table td:last-child{color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;word-break:break-all}
+
+/* Agent cards */
+.agent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.agent-card{background:var(--glass);backdrop-filter:blur(40px);border:1px solid var(--border);border-radius:18px;padding:22px;transition:all 0.3s}
+.agent-card:hover{transform:translateY(-4px);border-color:rgba(139,92,246,0.3);box-shadow:0 8px 32px rgba(139,92,246,0.08)}
+.agent-name{font-size:16px;font-weight:700;margin-bottom:4px}
+.agent-id{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--purple);margin-bottom:8px}
+.agent-workspace{font-size:12px;color:var(--text3);font-family:'JetBrains Mono',monospace;word-break:break-all}
+
+/* Steps */
+.step{display:flex;gap:20px;margin-bottom:24px}
+.step-num{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--purple),var(--pink));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex-shrink:0}
+.step-content{flex:1}
+.step-title{font-size:16px;font-weight:700;margin-bottom:6px}
+.step-desc{font-size:14px;color:var(--text2)}
+
+/* Warning */
+.warning{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);border-radius:16px;padding:20px 24px;display:flex;gap:14px;align-items:flex-start;margin:20px 0}
+.warning .icon{font-size:24px;flex-shrink:0}
+.warning .text{font-size:14px;color:rgba(255,255,255,0.8)}
+.warning strong{color:var(--red)}
+
+/* Success */
+.success{background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);border-radius:16px;padding:20px 24px;display:flex;gap:14px;align-items:flex-start;margin:20px 0}
+.success .icon{font-size:24px;flex-shrink:0}
+
+/* Footer */
+.footer{text-align:center;padding:60px 0 40px;color:var(--text3);font-size:13px}
+.footer .paw{font-size:32px;margin-bottom:12px}
+
+/* Print */
+@media print{body{background:#fff;color:#000}.orb,.code-label,.copy-btn{display:none}.card,.code-block{border:1px solid #ddd;background:#f5f5f5}}
+
+/* Mobile */
+@media(max-width:768px){
+  .container{padding:20px 16px}
+  .hero{padding:40px 0 20px}
+  .hero h1{font-size:2rem}
+  .info-bar{grid-template-columns:1fr 1fr}
+  .agent-grid{grid-template-columns:1fr}
+  .detail-table td:first-child{width:120px}
+}
+</style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<div class="container">
+
+<!-- Hero -->
+<div class="hero">
+  <div class="hero-badge"><span class="dot"></span> Emergency Recovery Kit</div>
+  <h1>OpenClaw Restore Guide</h1>
+  <p>Complete backup & recovery documentation. Everything you need to restore your entire OpenClaw setup from scratch.</p>
+</div>
+
+<!-- Quick Stats -->
+<div class="info-bar">
+  <div class="info-chip">
+    <div class="label">Backup Date</div>
+    <div class="value">Feb 24, 2026</div>
+  </div>
+  <div class="info-chip">
+    <div class="label">Version Backed Up</div>
+    <div class="value purple">2026.2.21-2</div>
+  </div>
+  <div class="info-chip">
+    <div class="label">Updated To</div>
+    <div class="value green">2026.2.23</div>
+  </div>
+  <div class="info-chip">
+    <div class="label">Backup Size</div>
+    <div class="value cyan">862 MB</div>
+  </div>
+  <div class="info-chip">
+    <div class="label">Agents</div>
+    <div class="value orange">4 Main + 6 Sub</div>
+  </div>
+  <div class="info-chip">
+    <div class="label">Telegram Bots</div>
+    <div class="value purple">10 Accounts</div>
+  </div>
+</div>
+
+<!-- Backup Location -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon purple">📁</div>
+    <div class="section-title">Backup Location</div>
+  </div>
+  <div class="card">
+    <div class="code-block">
+      <span class="code-label">Path</span>
+      <span class="path">~/Desktop/openclaw-backup-2026-02-24/</span>
+    </div>
+    <div class="file-tree">
+      <div><span class="folder">📂 openclaw-backup-2026-02-24/</span></div>
+      <div class="tree-indent">
+        <div><span class="file">📄 RESTORE.md</span><span class="desc">← Step-by-step recovery guide</span></div>
+        <div><span class="file">📄 restore-guide.html</span><span class="desc">← This page</span></div>
+        <div><span class="file">📄 openclaw.json.backup</span><span class="size">12K</span><span class="desc">← Main config (agents, bindings, tokens)</span></div>
+        <div><span class="file">📄 clawdbot.json.backup</span><span class="size">12K</span><span class="desc">← Legacy config</span></div>
+        <div><span class="file">📄 gateway-config.json</span><span class="desc">← Gateway export</span></div>
+        <div><span class="folder">📂 dot-openclaw/</span><span class="size">571M</span><span class="desc">← Full ~/.openclaw/ directory</span></div>
+        <div class="tree-indent">
+          <div><span class="file">📄 openclaw.json</span><span class="desc">← Active config</span></div>
+          <div><span class="folder">📂 agents/</span><span class="desc">← Session data, auth profiles</span></div>
+          <div><span class="folder">📂 cron/</span><span class="desc">← All cron job definitions</span></div>
+          <div><span class="folder">📂 credentials/</span><span class="desc">← Auth credentials</span></div>
+          <div><span class="folder">📂 browser/</span><span class="desc">← Browser extension data</span></div>
+          <div><span class="folder">📂 identity/</span><span class="desc">← Device auth & identity</span></div>
+        </div>
+        <div><span class="folder">📂 workspaces/</span><span class="desc">← All 4 agent workspaces</span></div>
+        <div class="tree-indent">
+          <div><span class="folder">📂 clawd-anthropic/</span><span class="desc">← Main bot (Clawd)</span></div>
+          <div class="tree-indent">
+            <div><span class="file">📄 SOUL.md, MEMORY.md, USER.md, IDENTITY.md</span></div>
+            <div><span class="file">📄 AGENTS.md, TOOLS.md, HEARTBEAT.md</span></div>
+            <div><span class="folder">📂 memory/</span><span class="desc">← Daily notes, sync, project docs</span></div>
+          </div>
+          <div><span class="folder">📂 clawd-ethan/</span><span class="desc">← Ethan (Technical Mentor)</span></div>
+          <div><span class="folder">📂 clawd-appa/</span><span class="desc">← Suresh Appa (Financial Wisdom)</span></div>
+          <div><span class="folder">📂 clawd-nadia/</span><span class="desc">← Léon (Nadia's assistant)</span></div>
+        </div>
+        <div><span class="folder">📂 agent-configs/</span><span class="size">284M</span><span class="desc">← Agent sessions & auth</span></div>
+        <div><span class="folder">📂 cron-jobs/</span><span class="size">6.6M</span><span class="desc">← Scheduled tasks</span></div>
+        <div><span class="folder">📂 credentials/</span><span class="size">12K</span><span class="desc">← Auth tokens</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- System Configuration -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon cyan">⚙️</div>
+    <div class="section-title">System Configuration</div>
+  </div>
+  <div class="card">
+    <table class="detail-table">
+      <tr><td>Config File</td><td>~/.openclaw/openclaw.json</td></tr>
+      <tr><td>Gateway Port</td><td>18789 (LOCAL ONLY — loopback)</td></tr>
+      <tr><td>Gateway Mode</td><td>local</td></tr>
+      <tr><td>Auth Mode</td><td>token</td></tr>
+      <tr><td>Primary Model</td><td>anthropic/claude-opus-4-6</td></tr>
+      <tr><td>Fallback Models</td><td>anthropic/claude-sonnet-4-6, openai-codex/gpt-5.3-codex</td></tr>
+      <tr><td>Heartbeat</td><td>Every 1 hour</td></tr>
+      <tr><td>Max Concurrent</td><td>4 agents, 8 sub-agents</td></tr>
+      <tr><td>Compaction</td><td>safeguard mode</td></tr>
+      <tr><td>Context Pruning</td><td>cache-ttl (1h)</td></tr>
+      <tr><td>Web Fetch</td><td>❌ Disabled (security)</td></tr>
+      <tr><td>Web Search</td><td>❌ Disabled (security)</td></tr>
+      <tr><td>Tailscale</td><td>❌ Off</td></tr>
+      <tr><td>Channel</td><td>Telegram (10 bot accounts)</td></tr>
+      <tr><td>DM Policy</td><td>pairing (only paired users)</td></tr>
+      <tr><td>Allowed User</td><td>8518960403 (Rathish)</td></tr>
+      <tr><td>TTS Provider</td><td>ElevenLabs (eleven_multilingual_v2)</td></tr>
+      <tr><td>TTS Voice ID</td><td>cgSgspJ2msm6clMCkdW9</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- Agents -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon green">🤖</div>
+    <div class="section-title">Agent Fleet</div>
+  </div>
+  <div class="agent-grid">
+    <div class="agent-card" style="border-left:3px solid var(--purple)">
+      <div class="agent-name">🐾 Clawd (Main)</div>
+      <div class="agent-id">id: anthropic</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:8px">Life, family, projects, general assistant</div>
+      <div class="agent-workspace">~/clawd-anthropic</div>
+      <div style="margin-top:8px;font-size:12px;color:var(--text3)">Can spawn: ethan, appa, nadia</div>
+    </div>
+    <div class="agent-card" style="border-left:3px solid var(--cyan)">
+      <div class="agent-name">🧠 Ethan</div>
+      <div class="agent-id">id: ethan</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:8px">Technical mentor, Principal Engineer path</div>
+      <div class="agent-workspace">~/clawd-ethan</div>
+      <div style="margin-top:8px;font-size:12px;color:var(--text3)">Can spawn: anthropic, appa</div>
+    </div>
+    <div class="agent-card" style="border-left:3px solid var(--orange)">
+      <div class="agent-name">🙏 Suresh Appa</div>
+      <div class="agent-id">id: appa</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:8px">Financial wisdom, debt freedom (honors father)</div>
+      <div class="agent-workspace">~/clawd-appa</div>
+      <div style="margin-top:8px;font-size:12px;color:var(--text3)">Can spawn: anthropic, ethan</div>
+    </div>
+    <div class="agent-card" style="border-left:3px solid var(--pink)">
+      <div class="agent-name">📚 Léon</div>
+      <div class="agent-id">id: nadia</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:8px">Nadia's academic assistant</div>
+      <div class="agent-workspace">~/clawd-nadia</div>
+      <div style="margin-top:8px;font-size:12px;color:var(--text3)">Standalone (no sub-agents)</div>
+    </div>
+    <div class="agent-card" style="border-left:3px solid var(--green)">
+      <div class="agent-name">🎯 Ethan Orchestrator</div>
+      <div class="agent-id">id: ethan-orchestrator</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:8px">Multi-agent coding team lead</div>
+      <div class="agent-workspace">~/Documents/projects/Personal/ethan-agents/workspace</div>
+      <div style="margin-top:8px;font-size:12px;color:var(--text3)">Spawns: frontend, backend, qa, devops, docs</div>
+    </div>
+    <div class="agent-card" style="border-left:3px solid var(--text3)">
+      <div class="agent-name">⚡ Ethan Sub-Agents (5)</div>
+      <div class="agent-id">frontend · backend · qa · devops · docs</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:8px">Specialized coding team members</div>
+      <div class="agent-workspace">~/Documents/projects/Personal/ethan-agents/workspace</div>
+    </div>
+  </div>
+</div>
+
+<!-- Restore Steps -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon orange">🔧</div>
+    <div class="section-title">How to Restore (Step by Step)</div>
+  </div>
+
+  <div class="warning">
+    <div class="icon">⚠️</div>
+    <div class="text"><strong>Important:</strong> Any model or agent can follow these steps. No special access required — just terminal access on this Mac.</div>
+  </div>
+
+  <div class="card">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <div class="step-title">Stop OpenClaw</div>
+        <div class="step-desc">Gracefully stop the running gateway first.</div>
+        <div class="code-block">
+          <span class="code-label">Terminal</span>
+          <span class="cmd">openclaw gateway stop</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <div class="step-title">Downgrade OpenClaw (if needed)</div>
+        <div class="step-desc">Only if the new version has issues. Skip if just restoring config.</div>
+        <div class="code-block">
+          <span class="code-label">Terminal</span>
+          <span class="cmd">npm install -g openclaw@2026.2.21-2</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <div class="step-title">Restore Main Config</div>
+        <div class="step-desc">Copy the backed-up config file back to its original location.</div>
+        <div class="code-block">
+          <span class="code-label">Terminal</span>
+          <span class="cmd">cp</span> <span class="path">~/Desktop/openclaw-backup-2026-02-24/openclaw.json.backup</span> <span class="path">~/.openclaw/openclaw.json</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <div class="step-title">Restore Agent Workspaces</div>
+        <div class="step-desc">Restore all SOUL.md, MEMORY.md, daily notes, and workspace files.</div>
+        <div class="code-block">
+          <span class="code-label">Terminal</span>
+          <span class="comment"># Restore all 4 agent workspaces</span>
+<span class="cmd">rsync</span> <span class="flag">-a</span> <span class="path">~/Desktop/openclaw-backup-2026-02-24/workspaces/clawd-anthropic/</span> <span class="path">~/clawd-anthropic/</span>
+<span class="cmd">rsync</span> <span class="flag">-a</span> <span class="path">~/Desktop/openclaw-backup-2026-02-24/workspaces/clawd-ethan/</span> <span class="path">~/clawd-ethan/</span>
+<span class="cmd">rsync</span> <span class="flag">-a</span> <span class="path">~/Desktop/openclaw-backup-2026-02-24/workspaces/clawd-appa/</span> <span class="path">~/clawd-appa/</span>
+<span class="cmd">rsync</span> <span class="flag">-a</span> <span class="path">~/Desktop/openclaw-backup-2026-02-24/workspaces/clawd-nadia/</span> <span class="path">~/clawd-nadia/</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-content">
+        <div class="step-title">Restore Cron Jobs</div>
+        <div class="step-desc">Bring back all scheduled tasks (NextGen marketing, heartbeats, etc.).</div>
+        <div class="code-block">
+          <span class="code-label">Terminal</span>
+          <span class="cmd">rsync</span> <span class="flag">-a</span> <span class="path">~/Desktop/openclaw-backup-2026-02-24/cron-jobs/</span> <span class="path">~/.openclaw/cron/</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">6</div>
+      <div class="step-content">
+        <div class="step-title">Restore Credentials</div>
+        <div class="step-desc">Auth tokens, API keys, and pairing data.</div>
+        <div class="code-block">
+          <span class="code-label">Terminal</span>
+          <span class="cmd">rsync</span> <span class="flag">-a</span> <span class="path">~/Desktop/openclaw-backup-2026-02-24/credentials/</span> <span class="path">~/.openclaw/credentials/</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">7</div>
+      <div class="step-content">
+        <div class="step-title">Restart Gateway</div>
+        <div class="step-desc">Start everything back up. All bots should reconnect to Telegram automatically.</div>
+        <div class="code-block">
+          <span class="code-label">Terminal</span>
+          <span class="cmd">openclaw gateway restart</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="success">
+    <div class="icon">✅</div>
+    <div class="text" style="color:rgba(255,255,255,0.8)">After restart, all 10 Telegram bots should be online. Send a message to any bot to verify. If Clawd responds with context from MEMORY.md — you're golden.</div>
+  </div>
+</div>
+
+<!-- Nuclear Option -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon red">💣</div>
+    <div class="section-title">Nuclear Restore (Full ~/.openclaw Reset)</div>
+  </div>
+  <div class="card">
+    <div class="warning">
+      <div class="icon">🚨</div>
+      <div class="text"><strong>Use only if everything is broken.</strong> This replaces the entire OpenClaw data directory.</div>
+    </div>
+    <div class="code-block">
+      <span class="code-label">Terminal</span>
+      <span class="comment"># Stop gateway first</span>
+<span class="cmd">openclaw gateway stop</span>
+
+<span class="comment"># Backup current (broken) state just in case</span>
+<span class="cmd">mv</span> <span class="path">~/.openclaw</span> <span class="path">~/.openclaw-broken-backup</span>
+
+<span class="comment"># Restore entire directory from backup</span>
+<span class="cmd">cp</span> <span class="flag">-r</span> <span class="path">~/Desktop/openclaw-backup-2026-02-24/dot-openclaw</span> <span class="path">~/.openclaw</span>
+
+<span class="comment"># Restart</span>
+<span class="cmd">openclaw gateway restart</span>
+    </div>
+  </div>
+</div>
+
+<!-- Security -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon red">🔐</div>
+    <div class="section-title">Security Reminders</div>
+  </div>
+  <div class="card">
+    <div class="warning">
+      <div class="icon">⛔</div>
+      <div class="text"><strong>NEVER expose port 18789 to the public internet.</strong> Keep gateway on loopback (127.0.0.1) only. Security score: 2/100 if exposed. Attackers actively scanning.</div>
+    </div>
+    <table class="detail-table">
+      <tr><td>Gateway Bind</td><td>loopback (127.0.0.1 only) ✅</td></tr>
+      <tr><td>Web Fetch</td><td>Disabled ✅</td></tr>
+      <tr><td>Web Search</td><td>Disabled ✅</td></tr>
+      <tr><td>Tailscale</td><td>Off ✅</td></tr>
+      <tr><td>DM Policy</td><td>Pairing mode (Rathish only) ✅</td></tr>
+      <tr><td>ClawHub Skills</td><td>BANNED — 341+ malicious skills found ✅</td></tr>
+      <tr><td>Public Endpoints</td><td>None ✅</td></tr>
+      <tr><td>ngrok Tunnels</td><td>Removed ✅</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- Key Files -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon pink">📝</div>
+    <div class="section-title">Critical Files Reference</div>
+  </div>
+  <div class="card">
+    <table class="detail-table">
+      <tr><td>Main Config</td><td>~/.openclaw/openclaw.json</td></tr>
+      <tr><td>Clawd Workspace</td><td>~/clawd-anthropic/</td></tr>
+      <tr><td>Clawd Memory</td><td>~/clawd-anthropic/MEMORY.md</td></tr>
+      <tr><td>Clawd Soul</td><td>~/clawd-anthropic/SOUL.md</td></tr>
+      <tr><td>Daily Notes</td><td>~/clawd-anthropic/memory/YYYY-MM-DD.md</td></tr>
+      <tr><td>Master System Doc</td><td>~/Desktop/Clawd-Complete-System-Doc.md</td></tr>
+      <tr><td>Model Handoff Guide</td><td>~/clawd-anthropic/memory/new-model-handoff.md</td></tr>
+      <tr><td>Ethan Workspace</td><td>~/clawd-ethan/</td></tr>
+      <tr><td>Appa Workspace</td><td>~/clawd-appa/</td></tr>
+      <tr><td>Nadia Workspace</td><td>~/clawd-nadia/</td></tr>
+      <tr><td>Projects Root</td><td>~/Documents/projects/Personal/</td></tr>
+      <tr><td>Bytes Maanavan</td><td>~/Documents/projects/Personal/bytes-maanavan-main/</td></tr>
+      <tr><td>This Backup</td><td>~/Desktop/openclaw-backup-2026-02-24/</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <div class="paw">🐾</div>
+  <div>OpenClaw Restore Guide — Generated by Clawd</div>
+  <div style="margin-top:4px">February 24, 2026 · 11:40 AM EST</div>
+  <div style="margin-top:12px;color:var(--purple);font-weight:600">Keep this backup safe. Keep the family safer. 💜</div>
+</div>
+
+</div>
+
+<script>
+// Copy to clipboard functionality
+document.querySelectorAll('.code-block').forEach(block => {
+  block.addEventListener('dblclick', () => {
+    const text = block.textContent.replace(/Terminal|Copy/g, '').trim();
+    navigator.clipboard.writeText(text).then(() => {
+      const toast = document.createElement('div');
+      toast.textContent = '✅ Copied!';
+      toast.style.cssText = 'position:fixed;bottom:24px;right:24px;background:rgba(16,185,129,0.9);color:#fff;padding:12px 24px;border-radius:12px;font-weight:600;z-index:999;animation:fadeIn 0.3s';
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 2000);
+    });
+  });
+});
+</script>
+</body>
+</html>
